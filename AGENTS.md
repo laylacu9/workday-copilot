@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- AI calls go straight from the browser to the chosen provider in `src/lib/ai/client.ts`; add no server functions, API routes or gateway calls. Why: the owner requires a frontend-only app with user-supplied keys.
+- Each AI tool keeps its prompt, input validation, result schema and copy formatter together in `src/lib/ai/tasks.ts`; pages only render. Why: prompts and rules stay testable without UI.
+- AI results are parsed as JSON through a zod schema before rendering. Why: outputs are shown as editable structured fields.
+- The app is dark-only: `:root` in `src/styles.css` holds the palette and `<html>` carries `dark`. Why: one theme, no toggle.
