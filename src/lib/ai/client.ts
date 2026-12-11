@@ -32,30 +32,33 @@ async function readErrorDetail(response: Response): Promise<string> {
 async function httpError(provider: KeyProvider, response: Response): Promise<AiError> {
   const name = PROVIDER_LABELS[provider];
   const detail = await readErrorDetail(response);
-  const suffix = detail ? ` (${name} said: ${detail.slice(0, 220)})` : "";
+  const suffix = detail ? ` ${name} said: "${detail.slice(0, 300)}"` : "";
   switch (response.status) {
     case 400:
       // Gemini reports a bad key as 400.
       if (/api key/i.test(detail)) {
-        return new AiError(`Your ${name} API key was rejected. Check it in Settings.`);
+        return new AiError(`Your ${name} API key was rejected. Check it in Settings.${suffix}`);
       }
-      return new AiError(`${name} couldn't process this request.${suffix}`);
+      return new AiError(`${name} couldn't process this request (error 400).${suffix}`);
     case 401:
     case 403:
       return new AiError(
-        `Your ${name} API key was rejected. Check that it is correct and active in Settings.`,
+        `Your ${name} API key was rejected (error ${response.status}). Check that it is correct and active in Settings.${suffix}`,
       );
     case 404:
       return new AiError(
-        `The selected model isn't available for your ${name} key. Pick another model in Settings.`,
+        `The selected model isn't available for your ${name} key (error 404). Pick another model in Settings.${suffix}`,
       );
     case 429:
       return new AiError(
-        `${name} is limiting requests for your key (rate limit or quota reached). Wait a moment, or check your ${name} plan.`,
+        `${name} is limiting requests for your key (error 429: rate limit or quota reached). Wait a moment, or check your ${name} plan.${suffix}`,
       );
     default:
       if (response.status >= 500) {
-        return new AiError(`${name} is having trouble right now. Please try again shortly.`);
+        return new AiError(
+          `${name} couldn't answer right now (error ${response.status}).${suffix}`,
+          { retryable: true },
+        );
       }
       return new AiError(`${name} returned an error (${response.status}).${suffix}`);
   }
@@ -142,7 +145,73 @@ async function generateWithGemini(request: GenerateRequest, apiKey: string, mode
       "Google Gemini declined this request because of its safety rules. Try rephrasing your input.",
     );
   }
-  return (body.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? "").join("");
+  const candidate = body.candidates?.[0];
+  const text = (candidate?.content?.parts ?? []).map((part) => part.text ?? "").join("");
+  if (!text.trim() && candidate?.finishReason && candidate.finishReason !== "STOP") {
+    throw new AiError(
+      `Google Gemini stopped before giving an answer (reason: ${candidate.finishReason}). Try shorter input or another model in Settings.`,
+    );
+  }
+  return text;
+}
+
+/** Waits before each repeat attempt on the same model when the provider is overloaded. */
+export const RETRY_DELAYS_MS = [1000, 2500];
+const MAX_FALLBACK_MODELS = 3;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+async function withRetry<T>(attempt: () => Promise<T>): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await attempt();
+    } catch (error) {
+      const delay = RETRY_DELAYS_MS[tries];
+      if (!(error instanceof AiError) || !error.retryable || delay === undefined) throw error;
+      await sleep(delay);
+    }
+  }
+}
+
+/** Other fast Gemini models to try when the chosen one is overloaded, newest first. */
+export function pickFallbackModels(models: string[], current: string): string[] {
+  return models
+    .filter((m) => m !== current && /^gemini-[\d.]+-flash(-lite)?$/.test(m))
+    .sort()
+    .reverse()
+    .slice(0, MAX_FALLBACK_MODELS);
+}
+
+/**
+ * Gemini models are often briefly overloaded (503). Repeat the request, then try the
+ * key's other fast models before giving up with the provider's own error.
+ */
+async function generateWithGeminiResilient(
+  request: GenerateRequest,
+  apiKey: string,
+  model: string,
+) {
+  try {
+    return await withRetry(() => generateWithGemini(request, apiKey, model));
+  } catch (error) {
+    if (!(error instanceof AiError) || !error.retryable) throw error;
+    const fallbacks = await listModels("gemini", apiKey)
+      .then((models) => pickFallbackModels(models, model))
+      .catch(() => []);
+    for (const fallback of fallbacks) {
+      try {
+        return await generateWithGemini(request, apiKey, fallback);
+      } catch {
+        // try the next model; the original error is reported if all fail
+      }
+    }
+    const tried = fallbacks.length
+      ? ` and ${fallbacks.length} other model${fallbacks.length === 1 ? "" : "s"} (${fallbacks.join(", ")})`
+      : "";
+    throw new AiError(
+      `${error.message} Tried ${RETRY_DELAYS_MS.length + 1} times with ${model}${tried}. Please try again in a minute.`,
+    );
+  }
 }
 
 async function generateWithOpenAi(request: GenerateRequest, apiKey: string, model: string) {
@@ -235,8 +304,8 @@ export async function generateText(request: GenerateRequest): Promise<string> {
     const model = await resolveModel(provider, settings);
     text =
       provider === "gemini"
-        ? await generateWithGemini(request, apiKey, model)
-        : await generateWithOpenAi(request, apiKey, model);
+        ? await generateWithGeminiResilient(request, apiKey, model)
+        : await withRetry(() => generateWithOpenAi(request, apiKey, model));
   }
 
   if (!text.trim()) {

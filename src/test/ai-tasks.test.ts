@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { extractJson } from "@/lib/ai/parse";
-import { pickDefaultModel } from "@/lib/ai/client";
+import { generateText, pickDefaultModel, pickFallbackModels } from "@/lib/ai/client";
+import { updateSettings } from "@/lib/ai/settings";
 import {
   type PlannerInput,
   buildEmailRequest,
@@ -87,5 +88,85 @@ describe("pickDefaultModel", () => {
     );
     expect(pickDefaultModel("openai", ["gpt-5", "gpt-5-mini"])).toBe("gpt-5-mini");
     expect(pickDefaultModel("gemini", ["gemini-x"])).toBe("gemini-x");
+  });
+});
+
+describe("an overloaded Gemini model", () => {
+  const overloaded = () =>
+    new Response(
+      JSON.stringify({
+        error: { code: 503, message: "This model is currently experiencing high demand." },
+      }),
+      { status: 503 },
+    );
+  const answer = () =>
+    new Response(
+      JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] }),
+    );
+  const request = { system: "s", prompt: "p" };
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function setup(respond: (url: string, call: number) => Response) {
+    vi.useFakeTimers();
+    updateSettings({ provider: "gemini", geminiKey: "k", geminiModel: "gemini-flash-latest" });
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        return respond(url, urls.length);
+      }),
+    );
+    return urls;
+  }
+
+  it("is retried and the answer is returned once it recovers", async () => {
+    const urls = setup((_url, call) => (call < 3 ? overloaded() : answer()));
+    const result = generateText(request);
+    await vi.runAllTimersAsync();
+    await expect(result).resolves.toBe('{"ok":true}');
+    expect(urls).toHaveLength(3);
+  });
+
+  it("falls back to another fast model when it stays overloaded", async () => {
+    const urls = setup((url) => {
+      if (url.includes("/models?")) {
+        return new Response(
+          JSON.stringify({
+            models: ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.5-pro"].map((name) => ({
+              name: `models/${name}`,
+              supportedGenerationMethods: ["generateContent"],
+            })),
+          }),
+        );
+      }
+      return url.includes("gemini-2.5-flash:") ? answer() : overloaded();
+    });
+    const result = generateText(request);
+    await vi.runAllTimersAsync();
+    await expect(result).resolves.toBe('{"ok":true}');
+    expect(urls.at(-1)).toContain("gemini-2.5-flash:generateContent");
+  });
+
+  it("shows Gemini's own error message when every attempt fails", async () => {
+    setup(() => overloaded());
+    const result = generateText(request).catch((error: Error) => error.message);
+    await vi.runAllTimersAsync();
+    const message = await result;
+    expect(message).toContain("error 503");
+    expect(message).toContain("This model is currently experiencing high demand.");
+  });
+
+  it("only offers other fast models as fallbacks", () => {
+    expect(
+      pickFallbackModels(
+        ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-flash-latest"],
+        "gemini-2.5-flash",
+      ),
+    ).toEqual(["gemini-2.5-flash-lite"]);
   });
 });

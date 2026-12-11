@@ -35,3 +35,4 @@ use the editor.
 - Each AI tool keeps its prompt, input validation, result schema and copy formatter together in `src/lib/ai/tasks.ts`; pages only render. Why: prompts and rules stay testable without UI.
 - AI results are parsed as JSON through a zod schema before rendering. Why: outputs are shown as editable structured fields.
 - The app is dark-only: `:root` in `src/styles.css` holds the palette and `<html>` carries `dark`. Why: one theme, no toggle.
+- Provider overloads (5xx) are retried in `src/lib/ai/client.ts`, then other fast Gemini models are tried; every HTTP error message includes the provider's own text. Why: Gemini returns 503 often, and the owner wants the real API error shown.
