@@ -1,54 +1,101 @@
-# Workday Copilot
+AI Workplace Productivity Assistant
 
-Build a modern, responsive SaaS web application called AI Workplace Productivity Assistant.
+Project Overview
+The AI Workplace Productivity Assistant is a modern, responsive web application designed to help professionals automate everyday workplace tasks using Artificial Intelligence (AI).
 
-Design: Create a sleek, professional dashboard with a black, aqua and soft pink colour palette. Include a collapsible sidebar, clean typography, rounded cards, subtle animations and a modern layout. Ensure mobile and desktop responsiveness.
+The application provides three main productivity tools:
 
-Core Features:
+-Smart Email Generator
 
-Smart Email Generator: Generate original, context-aware professional emails from user instructions. Include Formal, Friendly and Persuasive tone options. Allow users to edit and copy results.
+-Meeting Notes Summarizer 
 
-Meeting Notes Summarizer: Accept pasted meeting notes and use AI to generate concise summaries, key decisions, action items, assigned responsibilities and deadlines.
+-AI Task Planner
 
-AI Task Planner: Accept user tasks, priorities and deadlines. Use AI to generate realistic daily or weekly schedules, prioritising urgent and important tasks.
+These tools help users create professional emails, summarize meeting information, and organize tasks into manageable schedules.
 
-AI Functionality: Use structured, task-specific AI prompts. Responses must be dynamically AI-generated based on user input, not generic templates or predefined examples.
+The purpose of the application is to improve workplace efficiency, save time, and simplify daily work activities through AI-powered assistance.
 
-Technical Requirements:
 
-Frontend-only application. NO backend, database, authentication or server.
 
-Use a browser-based AI integration where possible. If an API key is required, allow users to enter their own key securely in the interface.
+ Features Implemented:
+ 
+ 
+-Smart Email Generator
 
-Editable AI-generated outputs.
+Generates professional emails using AI.
+Provides three different writing tones: Formal, Friendly, and Persuasive.
+Allows users to generate and edit email content.
 
-Copy-to-clipboard functionality.
+-Meeting Notes Summarizer
 
-Include loading states, input validation and helpful error messages.
+Summarizes lengthy meeting notes into shorter, clearer information.
+Extracts important action items.
+Identifies key decisions and deadlines.
+Helps users understand and organize meeting outcomes.
 
-Add a responsible AI disclaimer explaining that AI outputs should be reviewed before professional use.
+-AI Task Planner
 
-Use reusable components and clean code.
+Generates daily and weekly task schedules.
+Prioritizes tasks based on importance.
+Helps users organize their workload and manage time effectively.
 
-Make all three tools functional, not just visual mockups. Prioritise simplicity, usability and a polished SaaS experience.
 
-This project was built with [Lovable](https://lovable.dev).
 
-## Build with Lovable
+Additional Application Features: 
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/fc3779ca-d65b-49a9-9340-5bc814bdc8dc).
+-Modern dashboard interface.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+-Sidebar navigation for easy access to different tools.
 
-## Development
+-Responsive design for different screen sizes.
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+-Structured AI prompts for generating relevant outputs.
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+-Editable AI-generated content.
+
+-Responsible AI disclaimer to encourage users to review AI-generated information.
+
+
+
+
+Technologies and Tools Used:
+
+-Lovable: Used to build and develop the web application.
+
+-Google Gemini AI: Used as the AI model to power the application’s productivity features.
+
+-GitHub: Used for exporting and storing the project’s source code.
+
+-HTML, CSS and JavaScript: Web technologies used in developing the application.
+
+-Setup Instructions
+
+
+
+ 
+To set up and run the application, follow these steps:
+
+-Clone or download the project from its GitHub repository.
+
+-Open the project folder in a suitable code editor.
+
+-Install the required project dependencies.
+
+-Configure a valid Google Gemini API key in the appropriate environment settings.
+
+-Ensure that all required environment variables are correctly configured.
+
+-Start the development server using the appropriate command.
+
+-Open the local development URL in a web browser to access the application.
+
+
+
+
+Note: A valid Google Gemini API key is required for the AI-powered features to function. API keys should be kept private and should never be uploaded to a public GitHub repository.
+
+
+
+
+ Conclusion
+The AI Workplace Productivity Assistant demonstrates how Artificial Intelligence can be used to improve productivity and automate everyday workplace activities. By combining email generation, meeting summarization, and task planning into one application, users can manage their work more efficiently and save valuable time.
